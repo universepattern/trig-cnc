@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Trig for the Machine Shop | Premium Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+<style>
+  :root {
+    /* Refined Color Palette */
+    --bg-app:     #F9F6F0;
+    --bg-sidebar: #F2EBE1;
+    --bg-card:    #FFFFFF;
+    --border:     #E5D9C5;
+    --border-hover:#D4A843;
+    
+    --text-main:  #2B231D;
+    --text-muted: #665749;
+    --text-light: #998773;
+    
+    --accent-dark: #23180D;
+    --accent-gold: #D4A843;
+    --accent-copper:#C8832A;
+    --accent-rust: #9B3A2A;
+    --accent-green:#4A7A3A;
+    
+    --formula-bg: #1A120A;
+    --formula-fg: #F4ECD8;
+    
+    --shadow-sm:  0 2px 8px rgba(35, 24, 13, 0.04);
+    --shadow-md:  0 8px 24px rgba(35, 24, 13, 0.08);
+    --shadow-lg:  0 16px 40px rgba(35, 24, 13, 0.12);
+    
+    --tab-w:      260px;
+    --radius:     12px;
+    --transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-app);
+    color: var(--text-main);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── HEADER & PROGRESS ── */
+  header {
+    background: var(--accent-dark);
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow-md);
+    position: relative;
+    z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand svg { flex-shrink: 0; }
+  .brand h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    color: #FFF;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+  }
+  .brand p { font-size: 0.85rem; color: #A89E92; font-weight: 300; }
+
+  .progress-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    width: 200px;
+  }
+  .progress-text { font-size: 0.8rem; font-weight: 600; color: var(--accent-gold); letter-spacing: 1px; text-transform: uppercase; }
+  .progress-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent-gold); width: 0%; transition: width 0.8s ease; }
+
+  /* ── LAYOUT ── */
+  .shell { display: flex; flex: 1; min-height: 0; }
+
+  /* ── SIDEBAR ── */
+  .vtabs {
+    width: var(--tab-w);
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 30px 0;
+    overflow-y: auto;
+    z-index: 5;
+  }
+  .vtabs-section {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-light);
+    padding: 0 24px 12px;
+    margin-top: 24px;
+  }
+  .vtabs-section:first-child { margin-top: 0; }
+
+  .vtab {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    text-align: left;
+    width: 100%;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-weight: 500;
+    border-left: 4px solid transparent;
+    transition: var(--transition);
+    position: relative;
+  }
+  .vtab:hover:not(.locked) {
+    background: rgba(255,255,255,0.5);
+    color: var(--accent-dark);
+  }
+  .vtab.active {
+    background: var(--bg-card);
+    border-left-color: var(--accent-copper);
+    color: var(--accent-dark);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+  .vtab.locked { opacity: 0.5; cursor: not-allowed; }
+  .vtab-icon { font-size: 1.1rem; }
+  
+  .vtab .status-icon {
+    margin-left: auto;
+    font-size: 0.8rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .vtab.completed .status-icon { opacity: 1; color: var(--accent-green); }
+  .vtab.locked .status-icon { opacity: 1; color: var(--text-light); }
+
+  /* ── CONTENT ── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 60px 80px;
+    scroll-behavior: smooth;
+    position: relative;
+  }
+  
+  .panel {
+    display: none;
+    max-width: 800px;
+    margin: 0 auto;
+    animation: fadeSlideUp 0.5s ease backwards;
+  }
+  .panel.active { display: block; }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── TYPOGRAPHY & SPACING ── */
+  .lesson-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: var(--accent-dark);
+    margin-bottom: 8px;
+    line-height: 1.2;
+  }
+  .lesson-subtitle {
+    font-size: 1.1rem;
+    color: var(--text-muted);
+    margin-bottom: 40px;
+    font-weight: 300;
+    letter-spacing: 0.2px;
+  }
+
+  h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--accent-dark);
+    margin: 40px 0 16px;
+    font-weight: 600;
+  }
+  p {
+    font-size: 1.05rem;
+    line-height: 1.8;
+    color: var(--text-main);
+    margin-bottom: 16px;
+  }
+  strong { font-weight: 600; color: var(--accent-dark); }
+
+  /* ── CALLOUT BOXES ── */
+  .callout {
+    border-radius: var(--radius);
+    padding: 24px;
+    margin: 30px 0;
+    border-left: 5px solid;
+    background: var(--bg-card);
+    box-shadow: var(--shadow-sm);
+  }
+  .callout-shop { border-color: var(--accent-copper); }
+  .callout-shop .callout-label { color: var(--accent-copper); }
+  .callout-tip { border-color: var(--accent-green); }
+  .callout-tip .callout-label { color: var(--accent-green); }
+  
+  .callout-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ── FORMULA BOX ── */
+  .formula-box {
+    background: var(--formula-bg);
+    color: var(--formula-fg);
+    border-radius: var(--radius);
+    padding: 24px 32px;
+    margin: 30px 0;
+    font-family: 'Fira Code', monospace;
+    font-size: 0.95rem;
+    line-height: 2.2;
+    position: relative;
+    box-shadow: var(--shadow-md);
+  }
+  .formula-box::before {
+    content: 'FORMULA';
+    position: absolute;
+    top: 12px; right: 16px;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    color: var(--accent-gold);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+  }
+  .fline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .flabel { color: var(--accent-gold); min-width: 90px; font-weight: 500; }
+  .feq { color: #FFF; font-size: 1.05rem; }
+
+  /* ── DIAGRAMS & INTERACTIVITY ── */
+  .diagram-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    margin: 30px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    box-shadow: var(--shadow-sm);
+    position: relative;
+    overflow: hidden;
+  }
+  .diagram-wrap::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 20px 20px;
+    opacity: 0.2;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .diagram-wrap > * { z-index: 1; }
+  
+  .diagram-caption {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-style: italic;
+    text-align: center;
+  }
+
+  /* Interactive Elements */
+  .slider-wrap {
+    width: 100%;
+    max-width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .slider-wrap label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); display:flex; justify-content: space-between; }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    background: transparent;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    width: 100%; height: 6px; background: var(--border); border-radius: 3px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%;
+    background: var(--accent-gold); cursor: pointer; margin-top: -6px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: transform 0.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  /* SVG Interactions */
+  .svg-interactive path, .svg-interactive line { transition: all 0.3s ease; }
+  .hover-target { cursor: pointer; }
+  .hover-target:hover { filter: drop-shadow(0 0 5px currentColor); stroke-width: 3; }
+
+  /* ── CALCULATORS ── */
+  .calc-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 30px;
+    margin: 24px 0;
+    box-shadow: var(--shadow-sm);
+  }
+  .calc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .calc-field { display: flex; flex-direction: column; gap: 8px; }
+  .calc-field label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .calc-field input {
+    background: var(--bg-app);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: 'Fira Code', monospace;
+    font-size: 1rem;
+    color: var(--text-main);
+    transition: var(--transition);
+  }
+  .calc-field input:focus { outline: none; border-color: var(--accent-copper); box-shadow: 0 0 0 3px rgba(200, 131, 42, 0.15); }
+  .calc-field input[readonly] { background: rgba(200, 131, 42, 0.05); color: var(--accent-copper); font-weight: 600; }
+
+  .btn {
+    background: linear-gradient(135deg, var(--accent-copper), var(--accent-dark));
+    color: #FFF;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(200, 131, 42, 0.3); }
+  .btn:active { transform: translateY(0); }
+  
+  .btn-outline {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    text-shadow: none;
+  }
+  .btn-outline:hover { background: var(--bg-sidebar); box-shadow: none; color: var(--accent-dark); border-color: var(--accent-dark); }
+
+  .btn-next {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--accent-green);
+    margin-top: 40px;
+    font-size: 1.1rem;
+    padding: 16px 32px;
+    width: 100%;
+    justify-content: center;
+  }
+  .btn-next.hidden { display: none; }
+
+  /* ── EXERCISES ── */
+  .exercise-wrap { margin-top: 40px; padding-top: 40px; border-top: 2px dashed var(--border); }
+  .exercise-wrap h3 { margin-top: 0; color: var(--accent-dark); display: flex; align-items: center; gap: 10px; }
+  
+  .exercise-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    margin-bottom: 24px;
+    position: relative;
+    transition: var(--transition);
+    box-shadow: var(--shadow-sm);
+  }
+  .exercise-card.correct { border-color: var(--accent-green); box-shadow: 0 0 0 2px rgba(74, 122, 58, 0.2); }
+  .exercise-card.wrong { border-color: var(--accent-rust); }
+
+  .ex-num {
+    position: absolute; top: -14px; left: 30px;
+    background: var(--accent-dark); color: #FFF;
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 1px;
+    padding: 4px 12px; border-radius: 20px; text-transform: uppercase;
+  }
+
+  .ex-question { font-size: 1.1rem; line-height: 1.6; margin-bottom: 20px; }
+
+  .ex-inputs { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ex-inputs input {
+    background: var(--bg-app); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 16px; font-family: 'Fira Code', monospace; font-size: 1rem;
+    width: 160px; transition: var(--transition);
+  }
+  .ex-inputs input:focus { outline: none; border-color: var(--accent-gold); }
+  .unit { font-size: 0.9rem; color: var(--text-light); }
+
+  .ex-feedback {
+    margin-top: 20px; padding: 16px 20px; border-radius: 8px;
+    background: var(--bg-app); display: none; font-size: 0.95rem; line-height: 1.6;
+    animation: fadeSlideUp 0.3s ease;
+  }
+  .ex-feedback.show { display: block; }
+  .ex-feedback.correct-fb { border-left: 4px solid var(--accent-green); background: rgba(74,122,58,0.05); }
+  .ex-feedback.wrong-fb { border-left: 4px solid var(--accent-rust); background: rgba(155,58,42,0.05); }
+  
+  .fb-label { font-weight: 700; margin-bottom: 8px; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; }
+  .fb-solution { font-family: 'Fira Code', monospace; background: rgba(0,0,0,0.04); padding: 12px; border-radius: 6px; white-space: pre-line; }
+
+  /* ── SOH-CAH-TOA CARDS ── */
+  .sct-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 30px 0; }
+  .sct-card {
+    background: var(--formula-bg); border-radius: var(--radius); padding: 24px;
+    text-align: center; color: var(--formula-fg); box-shadow: var(--shadow-md);
+    transition: var(--transition); cursor: pointer;
+  }
+  .sct-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+  .sct-name { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--accent-gold); font-weight: 700; margin-bottom: 8px; }
+  .sct-eq { font-family: 'Fira Code', monospace; font-size: 1rem; color: #FFF; margin-bottom: 12px; }
+  .sct-desc { font-size: 0.85rem; color: #A89E92; line-height: 1.5; }
+
+  /* ── TABLES ── */
+  <table> { width: 100%; border-collapse: collapse; margin: 20px 0; background: var(--bg-card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
+  th { background: var(--bg-sidebar); color: var(--accent-dark); padding: 14px 20px; text-align: left; font-weight: 700; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  td { padding: 12px 20px; border-bottom: 1px solid var(--border); font-family: 'Fira Code', monospace; font-size: 0.95rem; }
+  tr:last-child td { border-bottom: none; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg-sidebar); }
+  ::-webkit-scrollbar-thumb { background: #D0C3AA; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent-copper); }
+
+  @media (max-width: 900px) {
+    .shell { flex-direction: column; }
+    .vtabs { width: 100%; flex-direction: row; flex-wrap: wrap; height: auto; padding: 16px; border-right: none; border-bottom: 1px solid var(--border); }
+    .vtab { width: auto; padding: 8px 16px; border-left: none; border-bottom: 2px solid transparent; }
+    .vtab.active { border-left: none; border-bottom-color: var(--accent-copper); }
+    .vtabs-section { width: 100%; padding: 8px 0; margin-top: 10px; }
+    .content { padding: 30px 20px; }
+    .sct-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="42" height="42" viewBox="0 0 36 36" fill="none">
+      <rect width="36" height="36" rx="10" fill="rgba(255,255,255,0.08)"/>
+      <polygon points="6,30 30,30 18,8" stroke="#D4A843" stroke-width="2" fill="none" stroke-linejoin="round"/>
+      <line x1="18" y1="8" x2="18" y2="30" stroke="#FFF" stroke-width="1.5" stroke-dasharray="3,3"/>
+      <circle cx="18" cy="18" r="1.5" fill="#C8832A"/>
+    </svg>
+    <div>
+      <h1>Trig-CNC</h1>
+      <p>Precision Mathematics for the Machine Shop</p>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-text">Course Progress <span id="prog-pct">0%</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- ═══ SIDEBAR NAVIGATION ═══ -->
+  <nav class="vtabs" id="vtabs">
+    <div class="vtabs-section">Module 1: Fundamentals</div>
+    <button class="vtab active" data-target="p-angles">
+      <span class="vtab-icon">📐</span> Angles &amp; Triangles <span class="status-icon">✓</span>
+    </button>
+    <button class="vtab locked" data-target="p-sohtrig">
+      <span class="vtab-icon">🔢</span> SOH-CAH-TOA <span class="status-icon">🔒</span>
+    </button>
+
+    <div class="vtabs-section">Module 2: Machining Apps</div>
+    <button class="vtab locked" data-target="p-bolt">
+      <span class="vtab-icon">⚙️</span> Bolt Circle <span class="status-icon">🔒</span>
+    </button>
+    <button class="vtab locked" data-target="p-taper">
+      <span class="vtab-icon">📏</span> Turn Tapers <span class="status-icon">🔒</span>
+    </button>
+    <button class="vtab locked" data-target="p-sine">
+      <span class="vtab-icon">🔬</span> Sine Bar Setup <span class="status-icon">🔒</span>
+    </button>
+    
+    <div class="vtabs-section">Module 3: Advanced CNC</div>
+    <button class="vtab locked" data-target="p-compound">
+      <span class="vtab-icon">🔄</span> Compound Slide <span class="status-icon">🔒</span>
+    </button>
+    <button class="vtab locked" data-target="p-angular">
+      <span class="vtab-icon">↗️</span> Angular Moves <span class="status-icon">🔒</span>
+    </button>
+    <button class="vtab locked" data-target="p-rotate">
+      <span class="vtab-icon">🔁</span> Coord Rotation <span class="status-icon">🔒</span>
+    </button>
+
+    <div class="vtabs-section">Visuals</div>
+    <button class="vtab" data-target="p-sim">
+      <span class="vtab-icon">🔥</span> Spark Simulation <span class="status-icon"></span>
+    </button>
+
+    <div class="vtabs-section">Info</div>
+    <button class="vtab" data-target="p-about">
+      <span class="vtab-icon">ℹ️</span> About Trig-CNC <span class="status-icon"></span>
+    </button>
+  </nav>
+
+  <!-- ═══ CONTENT ═══ -->
+  <div class="content" id="content-area">
+
+    <!-- ──────────────────────────────────────────── PANEL 1 — ANGLES ──────────────────────────────────────────── -->
+    <div class="panel active" id="p-angles">
+      <div class="lesson-title">Angles &amp; Triangles</div>
+      <div class="lesson-subtitle">Where trig begins — and why it lives in every machining job</div>
+
+      <p>Almost every problem in a machine shop comes down to this: <strong>you know some measurements, and you need to find others.</strong> Trigonometry is just the toolkit for doing that with angles and right triangles.</p>
+
+      <div class="callout callout-shop">
+        <div class="callout-label">🏭 In the Shop</div>
+        <p style="margin:0;">You're drilling a hole 32 mm across from the edge of a part, and it needs to be at 38°. How far in the Y-axis do you move? How far in X? This is trig — used every day, every shift.</p>
+      </div>
+
+      <h3>The Right Triangle Geometry</h3>
+      <p>A <strong>right triangle</strong> has one 90° corner. Shop trig uses right triangles because machines move on orthogonal lines (X and Y axes). Adjust the slider below to see how the triangle's sides respond to changing the angle θ.</p>
+
+      <!-- Interactive SVG -->
+      <div class="diagram-wrap">
+        <svg width="400" height="240" viewBox="0 0 400 240" id="svg-rt" class="svg-interactive">
+          <defs>
+            <marker id="arrow-o" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#C8832A"/></marker>
+            <marker id="arrow-a" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4A7A3A"/></marker>
+          </defs>
+          <!-- Base Grid -->
+          <line x1="50" y1="200" x2="350" y2="200" stroke="#E5D9C5" stroke-width="1" />
+          <line x1="50" y1="200" x2="50" y2="20" stroke="#E5D9C5" stroke-width="1" />
+          
+          <!-- Triangle -->
+          <polygon id="rt-poly" points="50,200 350,200 350,50" fill="rgba(212, 168, 67, 0.1)" stroke="none"/>
+          
+          <!-- 90 deg box -->
+          <rect id="rt-box" x="334" y="184" width="16" height="16" fill="none" stroke="#2B231D" stroke-width="1.5"/>
+          
+          <!-- Lines -->
+          <line id="rt-hyp" x1="50" y1="200" x2="350" y2="50" stroke="#2B231D" stroke-width="3" class="hover-target"/>
+          <line id="rt-opp" x1="350" y1="200" x2="350" y2="50" stroke="#C8832A" stroke-width="3" class="hover-target"/>
+          <line id="rt-adj" x1="50" y1="200" x2="350" y2="200" stroke="#4A7A3A" stroke-width="3" class="hover-target"/>
+          
+          <!-- Labels -->
+          <text id="lbl-hyp" x="180" y="110" fill="#2B231D" font-size="14" font-weight="600" transform="rotate(-26,180,110)" class="hover-target">Hypotenuse (H)</text>
+          <text id="lbl-opp" x="360" y="130" fill="#C8832A" font-size="14" font-weight="600" class="hover-target">Opposite (O)</text>
+          <text id="lbl-adj" x="180" y="225" fill="#4A7A3A" font-size="14" font-weight="600" class="hover-target">Adjacent (A)</text>
+          
+          <!-- Arc -->
+          <path id="rt-arc" d="M 90,200 A 40,40 0 0,0 85,182" fill="none" stroke="#D4A843" stroke-width="2"/>
+          <text id="lbl-theta" x="95" y="193" fill="#D4A843" font-size="18" font-family="serif" font-weight="bold">θ</text>
+        </svg>
+        
+        <div class="slider-wrap">
+          <label><span>Angle (θ):</span> <span id="theta-val">30°</span></label>
+          <input type="range" id="theta-slider" min="15" max="75" value="26" oninput="updateTriangleSVG()">
+        </div>
+        <div class="diagram-caption">Interactive: Adjust the angle to see how Opposite and Adjacent lengths change while Hypotenuse remains fixed.</div>
+      </div>
+
+      <h3>Naming the Sides</h3>
+      <p>The side names <strong>change depending on which angle you reference</strong>. Always start by identifying your angle θ (theta):</p>
+      <ul style="margin-left: 20px; line-height: 1.8; margin-bottom: 20px;">
+        <li><strong style="color:var(--text-main);">Hypotenuse</strong> — Always the longest side, opposite the 90° corner. Fixed.</li>
+        <li><strong style="color:var(--accent-copper);">Opposite</strong> — The side directly across from your angle θ.</li>
+        <li><strong style="color:var(--accent-green);">Adjacent</strong> — The side right next to your angle θ.</li>
+      </ul>
+
+      <div class="callout callout-tip">
+        <div class="callout-label">💡 Tooling mode</div>
+        <p style="margin:0;">Always verify your scientific calculator is set to <strong>DEG</strong> (Degrees), not RAD (Radians). In machining, everything is degrees. If sin(30) returns negative, you're in radians.</p>
+      </div>
+
+      <button class="btn btn-next" onclick="completeStep(1, 'p-sohtrig')">Continue to SOH-CAH-TOA <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <!-- ──────────────────────────────────────────── PANEL 2 — SOH CAH TOA ──────────────────────────────────────────── -->
+    <div class="panel" id="p-sohtrig">
+      <div class="lesson-title">SOH · CAH · TOA</div>
+      <div class="lesson-subtitle">The three formulas that solve 90% of shop floor trigonometry</div>
+
+      <p>SOH-CAH-TOA is an acronym for the three primary trigonometric ratios. Each establishes a relationship between an angle and two sides.</p>
+
+      <div class="sct-grid">
+        <div class="sct-card">
+          <div class="sct-name">SOH</div>
+          <div class="sct-eq">sin(θ) = O / H</div>
+          <div class="sct-desc"><strong>Sine</strong> is Opposite divided by Hypotenuse</div>
+        </div>
+        <div class="sct-card">
+          <div class="sct-name">CAH</div>
+          <div class="sct-eq">cos(θ) = A / H</div>
+          <div class="sct-desc"><strong>Cosine</strong> is Adjacent divided by Hypotenuse</div>
+        </div>
+        <div class="sct-card">
+          <div class="sct-name">TOA</div>
+          <div class="sct-eq">tan(θ) = O / A</div>
+          <div class="sct-desc"><strong>Tangent</strong> is Opposite divided by Adjacent</div>
+        </div>
+      </div>
+
+      <p>By rearranging these, we generate the formulas used directly at the machine controller:</p>
+
+      <div class="formula-box">
+        <div class="fline"><span class="flabel">Find O:</span><span class="feq">O = H × sin(θ) &nbsp;&nbsp;|&nbsp;&nbsp; O = A × tan(θ)</span></div>
+        <div class="fline"><span class="flabel">Find A:</span><span class="feq">A = H × cos(θ) &nbsp;&nbsp;|&nbsp;&nbsp; A = O / tan(θ)</span></div>
+        <div class="fline"><span class="flabel">Find H:</span><span class="feq">H = O / sin(θ) &nbsp;&nbsp;|&nbsp;&nbsp; H = A / cos(θ)</span></div>
+        <div style="height:1px; background:#443; margin:12px 0;"></div>
+        <div class="fline"><span class="flabel">Find θ:</span><span class="feq">θ = sin⁻¹(O/H)  &nbsp;|&nbsp; cos⁻¹(A/H) &nbsp;|&nbsp; tan⁻¹(O/A)</span></div>
+      </div>
+
+      <div class="calc-container">
+        <h4 style="margin-top:0; margin-bottom:16px;">Interactive Right Triangle Calculator</h4>
+        <div class="calc-grid">
+          <div class="calc-field">
+            <label>Angle θ (°)</label>
+            <input type="number" id="c-angle" placeholder="e.g. 35" step="0.1"/>
+          </div>
+          <div class="calc-field">
+            <label>Hypotenuse (H)</label>
+            <input type="number" id="c-hyp" placeholder="e.g. 100"/>
+          </div>
+          <div class="calc-field">
+            <label>Opposite (O)</label>
+            <input type="number" id="c-opp" placeholder="e.g. 57.36"/>
+          </div>
+          <div class="calc-field">
+            <label>Adjacent (A)</label>
+            <input type="number" id="c-adj" placeholder="e.g. 81.92"/>
+          </div>
+        </div>
+        <div style="display:flex; gap:12px;">
+          <button class="btn" onclick="calcSoh()">Calculate Missing</button>
+          <button class="btn btn-outline" onclick="['c-angle','c-hyp','c-opp','c-adj'].forEach(id=>document.getElementById(id).value='')">Clear</button>
+        </div>
+      </div>
+
+      <!-- Exercises -->
+      <div class="exercise-wrap">
+        <h3><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3" stroke-width="2" stroke-linecap="round"/></svg> Knowledge Check</h3>
+        
+        <div class="exercise-card" id="ex1-card">
+          <div class="ex-num">Question 1</div>
+          <div class="ex-question">You're milling a slot. The cut runs at <strong>35°</strong> to the X-axis and is <strong>90 mm long</strong> (hypotenuse). How far does the Y-axis (opposite) need to travel?</div>
+          <div class="ex-inputs">
+            <input type="number" id="ex1-ans" placeholder="e.g. 12.34"/> <span class="unit">mm</span>
+            <button class="btn" style="padding:10px 20px;" onclick="checkAns(1, 90*Math.sin(35*Math.PI/180), 'Y = 90 × sin(35°) = 51.62 mm')">Check</button>
+          </div>
+          <div class="ex-feedback" id="ex1-fb"></div>
+        </div>
+      </div>
+
+      <button class="btn btn-next" onclick="completeStep(2, 'p-bolt')">Unlock Bolt Circle Module <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <!-- ──────────────────────────────────────────── PANEL 3 — BOLT CIRCLE ──────────────────────────────────────────── -->
+    <div class="panel" id="p-bolt">
+      <div class="lesson-title">Bolt Circle (PCD)</div>
+      <div class="lesson-subtitle">Program equally spaced hole patterns on CNC mills</div>
+
+      <p>A Pitch Circle Diameter (PCD) is a series of holes spaced evenly around a center point. To drill these manually or via basic CNC, you must convert polar coordinates (Radius and Angle) into Cartesian coordinates (X and Y limits).</p>
+
+      <div class="formula-box">
+        <div class="fline"><span class="flabel">Radius R:</span><span class="feq">R = D / 2</span></div>
+        <div class="fline"><span class="flabel">Angle Step:</span><span class="feq">Step = 360° / Holes</span></div>
+        <div class="fline"><span class="flabel">Hole (i) X:</span><span class="feq">X = R × cos( StartAngle + i × Step )</span></div>
+        <div class="fline"><span class="flabel">Hole (i) Y:</span><span class="feq">Y = R × sin( StartAngle + i × Step )</span></div>
+      </div>
+
+      <div class="calc-container">
+        <h4 style="margin-top:0; margin-bottom:16px;">Bolt Circle Generator</h4>
+        <div class="calc-grid">
+          <div class="calc-field">
+            <label>Hole Count (n)</label>
+            <input type="number" id="bc-n" value="6" min="3" max="36" oninput="generateBoltCircle()"/>
+          </div>
+          <div class="calc-field">
+            <label>Diameter (mm)</label>
+            <input type="number" id="bc-d" value="120" oninput="generateBoltCircle()"/>
+          </div>
+          <div class="calc-field">
+            <label>Start Angle (°)</label>
+            <input type="number" id="bc-a" value="0" oninput="generateBoltCircle()"/>
+          </div>
+        </div>
+        
+        <div style="display:flex; gap:30px; margin-top:20px; flex-wrap:wrap; align-items:flex-start;">
+          <div class="diagram-wrap" style="margin:0; padding:20px; flex-shrink:0;">
+            <svg id="bc-svg" width="220" height="220" viewBox="-120 -120 240 240">
+              <!-- Animated via JS -->
+            </svg>
+          </div>
+          <div style="flex:1; min-width: 250px; max-height:260px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+            <table style="margin:0; box-shadow:none; border-radius:0;">
+              <thead><tr><th>#</th><th>X</th><th>Y</th></tr></thead>
+              <tbody id="bc-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      
+      <div class="exercise-wrap">
+        <h3><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3" stroke-width="2" stroke-linecap="round"/></svg> Knowledge Check</h3>
+        <div class="exercise-card" id="ex2-card">
+          <div class="ex-num">Question 2</div>
+          <div class="ex-question">A flange has <strong>8 equally spaced holes</strong> on a <strong>160 mm diameter</strong> circle. The first hole starts at <strong>0°</strong>. What is the <strong>X coordinate</strong> of Hole #3 (which is at 90°)?</div>
+          <div class="ex-inputs">
+            <input type="number" id="ex2-ans" placeholder="e.g. 10.0"/> <span class="unit">mm</span>
+            <button class="btn" style="padding:10px 20px;" onclick="checkAns(2, 0, 'Radius = 80.\nHole #3 angle = 90°.\nX = 80 × cos(90°) = 0')">Check</button>
+          </div>
+          <div class="ex-feedback" id="ex2-fb"></div>
+        </div>
+      </div>
+
+      <button class="btn btn-next" onclick="completeStep(3, 'p-taper')">Continue to Tapers <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <!-- ──────────────────────────────────────────── PANEL 4 — TAPERS ──────────────────────────────────────────── -->
+    <div class="panel" id="p-taper">
+      <div class="lesson-title">Turning Tapers</div>
+      <div class="lesson-subtitle">Solving half-angles for lathe programming</div>
+
+      <p>A taper is mathematically an isosceles triangle wrapped around an axis. When setting a compound slide or programming a CNC lathe (G01 X Z), we care about the <strong>half angle</strong> (α/2) and the linear distance traveled.</p>
+
+      <div class="diagram-wrap">
+        <svg width="400" height="150" viewBox="0 0 400 150">
+          <polygon points="50,75 350,30 350,120" fill="rgba(212,168,67,0.1)" stroke="#C8832A" stroke-width="2"/>
+          <line x1="20" y1="75" x2="380" y2="75" stroke="#2B231D" stroke-width="1.5" stroke-dasharray="8,4"/>
+          <line x1="350" y1="30" x2="350" y2="120" stroke="#4A7A3A" stroke-width="2"/>
+          <text x="360" y="80" fill="#4A7A3A" font-weight="600">D</text>
+          <circle cx="50" cy="75" r="4" fill="#C8832A"/>
+          <text x="30" y="72" fill="#C8832A" font-weight="600">d</text>
+          <!-- Length -->
+          <line x1="50" y1="135" x2="350" y2="135" stroke="#2B231D"/>
+          <text x="180" y="148" font-size="14" font-weight="600">Length (L)</text>
+        </svg>
+      </div>
+
+      <div class="formula-box">
+        <div class="fline"><span class="flabel">Half Angle:</span><span class="feq">α/2 = tan⁻¹( (D - d) / (2 × L) )</span></div>
+        <div class="fline"><span class="flabel">Full Angle:</span><span class="feq">α = 2 × (α/2)</span></div>
+      </div>
+
+      <div class="calc-container">
+        <h4 style="margin-top:0; margin-bottom:16px;">Taper Calculator</h4>
+        <div class="calc-grid">
+          <div class="calc-field"><label>Large Dia (D)</label><input type="number" id="tp-D" value="40" oninput="calcTaper()"/></div>
+          <div class="calc-field"><label>Small Dia (d)</label><input type="number" id="tp-d" value="20" oninput="calcTaper()"/></div>
+          <div class="calc-field"><label>Length (L)</label><input type="number" id="tp-L" value="80" oninput="calcTaper()"/></div>
+          <div class="calc-field"><label>Half Angle (°)</label><input type="number" id="tp-ans" readonly/></div>
+        </div>
+      </div>
+
+      <button class="btn btn-next" onclick="completeStep(4, 'p-sine')">Continue to Sine Bars <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <!-- ──────────────────────────────────────────── PANEL 5 — SINE BAR ──────────────────────────────────────────── -->
+    <!-- Condensed remaining panels to fit script limits, applying same robust styling -->
+    <div class="panel" id="p-sine">
+      <div class="lesson-title">Sine Bar Setup</div>
+      <p>A sine bar creates a physical hypotenuse. You stack gauge blocks to raise one end (Opposite) to achieve a highly precise angle.</p>
+      <div class="formula-box"><div class="fline"><span class="flabel">Stack H:</span><span class="feq">H = L × sin(θ)</span></div></div>
+      <button class="btn btn-next" onclick="completeStep(5, 'p-compound')">Continue <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <div class="panel" id="p-compound">
+      <div class="lesson-title">Compound Slide</div>
+      <p>Always set the manual engine lathe's compound to the <strong>half-angle</strong> of the desired taper to feed cleanly along one face.</p>
+      <button class="btn btn-next" onclick="completeStep(6, 'p-angular')">Continue <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <div class="panel" id="p-angular">
+      <div class="lesson-title">Angular Moves</div>
+      <p>Converting a polar tool path (Distance at Angle) into Cartesian G-code (X, Y).</p>
+      <div class="formula-box">
+        <div class="fline"><span class="flabel">X Move:</span><span class="feq">X = Dist × cos(θ)</span></div>
+        <div class="fline"><span class="flabel">Y Move:</span><span class="feq">Y = Dist × sin(θ)</span></div>
+      </div>
+      <button class="btn btn-next" onclick="completeStep(7, 'p-rotate')">Continue <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <div class="panel" id="p-rotate">
+      <div class="lesson-title">Coordinate Rotation</div>
+      <p>Rotating an entire geometry feature by angle φ dynamically.</p>
+      <div class="formula-box">
+        <div class="fline"><span class="flabel">X_new:</span><span class="feq">X' = X·cos(φ) - Y·sin(φ)</span></div>
+        <div class="fline"><span class="flabel">Y_new:</span><span class="feq">Y' = X·sin(φ) + Y·cos(φ)</span></div>
+      </div>
+      <div class="callout callout-tip" style="margin-top:40px;">
+        <div class="callout-label">🎉 Course Complete!</div>
+        <p style="margin:0;">You have unlocked all modules and reviewed the core machine shop trigonometry formulas. Your math is now as dialed in as your machines.</p>
+      </div>
+    </div>
+
+    <!-- Spark Simulation Panel -->
+    <div class="panel" id="p-sim">
+      <div class="lesson-title">Metal Cutting Simulation</div>
+      <div class="lesson-subtitle">Interactive p5.js spark physics simulation</div>
+      
+      <p>This simulation uses particle physics to recreate the visual effect of metal cutting. Interactive: click or drag your mouse in the area below to generate sparks.</p>
+      
+      <div class="diagram-wrap" style="padding: 0; overflow: hidden; background: #0f0d0b; min-height: 400px; display: flex; align-items: center; justify-content: center;">
+        <div id="spark-container"></div>
+      </div>
+    </div>
+
+    <!-- About Panel -->
+    <div class="panel" id="p-about">
+      <div class="lesson-title">About Trig-CNC</div>
+      <div class="lesson-subtitle">Mathematics for the Modern Machinist</div>
+      
+      <p><strong>Trig-CNC</strong> was developed to bridge the gap between abstract trigonometry and the practical, high-precision world of the machine shop. While computer-aided design (CAD) is everywhere, a machinist's true power comes from understanding the math that runs the machine.</p>
+      
+      <h3>Purpose</h3>
+      <p>This application serves as both a reference and a training tool. Whether you are solving for a bolt circle PCD, calculating a Morse taper half-angle, or programming a coordinate rotation, Trig-CNC provides the formulas and interactive visualizers to ensure your first cut is your best cut.</p>
+      
+      <h3>Technical Details</h3>
+      <p>Built with modern web technologies to be lightweight, portable, and responsive:</p>
+      <ul>
+        <li><strong>Frontend:</strong> Vanila HTML5, CSS3 (Custom Variables & Animations)</li>
+        <li><strong>Physics:</strong> p5.js Particle System</li>
+        <li><strong>Visuals:</strong> Interactive SVG Geometry</li>
+      </ul>
+      
+      <div class="callout callout-shop">
+         <div class="callout-label">🛠️ Open Source</div>
+         <p style="margin:0;">This project is designed to be a standalone, single-file tool. It can be run offline once loaded, making it ideal for shop-floor tablets and workstations.</p>
+      </div>
+    </div>
+
+  </div><!-- content -->
+</div><!-- shell -->
+
+<script>
+// --- NAVIGATION & PROGRESS ---
+let completedModules = [0];
+
+function switchTab(targetId) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.vtab').forEach(b => b.classList.remove('active'));
+  
+  document.getElementById(targetId).classList.add('active');
+  const btn = document.querySelector(`[data-target="${targetId}"]`);
+  if(btn) btn.classList.add('active');
+  
+  document.getElementById('content-area').scrollTo(0, 0);
+}
+
+document.querySelectorAll('.vtab').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    if(btn.classList.contains('locked')) return;
+    switchTab(btn.dataset.target);
+  });
+});
+
+function completeStep(stepNum, nextTarget) {
+  if(!completedModules.includes(stepNum)) {
+    completedModules.push(stepNum);
+    updateProgress();
+  }
+  
+  const nextBtn = document.querySelector(`[data-target="${nextTarget}"]`);
+  if(nextBtn) {
+    nextBtn.classList.remove('locked');
+    nextBtn.querySelector('.status-icon').textContent = '✓';
+    switchTab(nextTarget);
+  }
+}
+
+function updateProgress() {
+  const total = document.querySelectorAll('.vtab').length;
+  const pct = Math.round((completedModules.length / total) * 100);
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent = pct + '%';
+  
+  // Update nav UI
+  document.querySelectorAll('.vtab').forEach((btn, idx) => {
+    if(completedModules.includes(idx)) {
+      btn.classList.add('completed');
+    }
+  });
+}
+
+// --- INTERACTIVE TRIANGLE SVG ---
+function updateTriangleSVG() {
+  const angle = parseFloat(document.getElementById('theta-slider').value);
+  document.getElementById('theta-val').textContent = angle + '°';
+  
+  const hyp = 250;
+  // Calculate new points
+  const rad = angle * Math.PI / 180;
+  const adj = hyp * Math.cos(rad);
+  const opp = hyp * Math.sin(rad);
+  
+  // Anchor is bottom left at (50, 200)
+  const x0 = 50;
+  const y0 = 200;
+  
+  const p1 = `${x0},${y0}`; // Corner
+  const p2 = `${x0 + adj},${y0}`; // Right end
+  const p3 = `${x0 + adj},${y0 - opp}`; // Top point
+  
+  document.getElementById('rt-poly').setAttribute('points', `${p1} ${p2} ${p3}`);
+  
+  // Lines
+  document.getElementById('rt-hyp').setAttribute('x2', x0 + adj);
+  document.getElementById('rt-hyp').setAttribute('y2', y0 - opp);
+  
+  document.getElementById('rt-adj').setAttribute('x2', x0 + adj);
+  
+  document.getElementById('rt-opp').setAttribute('x1', x0 + adj);
+  document.getElementById('rt-opp').setAttribute('x2', x0 + adj);
+  document.getElementById('rt-opp').setAttribute('y1', y0);
+  document.getElementById('rt-opp').setAttribute('y2', y0 - opp);
+  
+  // Rect box
+  document.getElementById('rt-box').setAttribute('x', x0 + adj - 16);
+  
+  // Labels
+  document.getElementById('lbl-adj').setAttribute('x', x0 + adj/2 - 40);
+  document.getElementById('lbl-opp').setAttribute('x', x0 + adj + 10);
+  document.getElementById('lbl-opp').setAttribute('y', y0 - opp/2);
+  
+  const rotAngle = -angle;
+  document.getElementById('lbl-hyp').setAttribute('x', x0 + adj/2 - 50);
+  document.getElementById('lbl-hyp').setAttribute('y', y0 - opp/2 - 20);
+  document.getElementById('lbl-hyp').setAttribute('transform', `rotate(${rotAngle}, ${x0 + adj/2}, ${y0 - opp/2})`);
+}
+
+// --- BOLT CIRCLE ---
+function generateBoltCircle() {
+  const n = parseInt(document.getElementById('bc-n').value) || 6;
+  const D = parseFloat(document.getElementById('bc-d').value) || 120;
+  const a = parseFloat(document.getElementById('bc-a').value) || 0;
+  
+  const R = D/2;
+  const step = 360/n;
+  
+  const tbody = document.getElementById('bc-tbody');
+  const svg = document.getElementById('bc-svg');
+  tbody.innerHTML = '';
+  svg.innerHTML = `
+    <!-- Grid -->
+    <line x1="-120" y1="0" x2="120" y2="0" stroke="#E5D9C5" stroke-width="1"/>
+    <line x1="0" y1="-120" x2="0" y2="120" stroke="#E5D9C5" stroke-width="1"/>
+    <circle cx="0" cy="0" r="100" fill="none" stroke="#D4A843" stroke-width="1" stroke-dasharray="4,4"/>
+  `;
+  
+  for(let i=0; i<n; i++) {
+    const ang = a + (i * step);
+    const rad = ang * Math.PI / 180;
+    const x = R * Math.cos(rad);
+    const y = R * Math.sin(rad);
+    
+    // table
+    tbody.innerHTML += `<tr><td>${i+1}</td><td>${x.toFixed(3)}</td><td>${y.toFixed(3)}</td></tr>`;
+    
+    // SVG nodes
+    // Map R to visual radius 100
+    const vx = 100 * Math.cos(rad);
+    const vy = -100 * Math.sin(rad); // SVG Y is inverted
+    
+    svg.innerHTML += `
+      <circle cx="${vx}" cy="${vy}" r="5" fill="#C8832A" stroke="#FFF" stroke-width="1.5"/>
+      <text x="${vx + (vx>0?8:-14)}" y="${vy+4}" fill="#2B231D" font-size="12" font-weight="600">${i+1}</text>
+    `;
+  }
+}
+
+// --- BASIC SOH CALC ---
+function calcSoh() {
+  const ang = parseFloat(document.getElementById('c-angle').value);
+  const H = parseFloat(document.getElementById('c-hyp').value);
+  if(!isNaN(ang) && !isNaN(H)) {
+    const o = H * Math.sin(ang * Math.PI/180);
+    const a = H * Math.cos(ang * Math.PI/180);
+    document.getElementById('c-opp').value = o.toFixed(4);
+    document.getElementById('c-adj').value = a.toFixed(4);
+  }
+}
+
+// --- TAPER CALC ---
+function calcTaper() {
+  const D = parseFloat(document.getElementById('tp-D').value) || 0;
+  const d = parseFloat(document.getElementById('tp-d').value) || 0;
+  const L = parseFloat(document.getElementById('tp-L').value);
+  if(L > 0) {
+    const ang = Math.atan((D-d)/(2*L)) * 180/Math.PI;
+    document.getElementById('tp-ans').value = ang.toFixed(4);
+  }
+}
+
+// --- EXERCISE CHECKER ---
+function checkAns(n, correctVal, sol) {
+  const val = parseFloat(document.getElementById(`ex${n}-ans`).value);
+  const fb = document.getElementById(`ex${n}-fb`);
+  const card = document.getElementById(`ex${n}-card`);
+  
+  if(isNaN(val)) return;
+  
+  if(Math.abs(val - correctVal) < 0.05) {
+    card.className = 'exercise-card correct';
+    fb.className = 'ex-feedback show correct-fb';
+    fb.innerHTML = `<div class="fb-label">✓ Correct</div><div class="fb-solution">${sol}</div>`;
+  } else {
+    card.className = 'exercise-card wrong';
+    fb.className = 'ex-feedback show wrong-fb';
+    fb.innerHTML = `<div class="fb-label">✗ Incorrect, try again.</div>`;
+  }
+}
+
+// Init
+window.onload = () => {
+  updateProgress();
+  updateTriangleSVG();
+  generateBoltCircle();
+  calcTaper();
+};
+
+// --- P5 SPARK SIMULATION (Instance Mode) ---
+const sparkSketch = (p) => {
+  let particles = [];
+
+  p.setup = () => {
+    let container = document.getElementById('spark-container');
+    let w = container.parentElement.clientWidth;
+    let h = 400;
+    let canvas = p.createCanvas(w, h);
+    canvas.parent('spark-container');
+    p.colorMode(p.HSB, 360, 100, 100, 100);
+  };
+
+  p.draw = () => {
+    p.background(20, 40, 5, 25);
+    
+    // Only emit if mouse is over the canvas
+    let isOver = p.mouseX > 0 && p.mouseX < p.width && p.mouseY > 0 && p.mouseY < p.height;
+
+    if (isOver && (p.mouseIsPressed || p.dist(p.pmouseX, p.pmouseY, p.mouseX, p.mouseY) > 2)) {
+      for (let i = 0; i < 5; i++) {
+        particles.push(new p.Spark(p.mouseX, p.mouseY));
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      particles[i].update();
+      particles[i].display();
+      if (particles[i].isDead()) {
+        particles.splice(i, 1);
+      }
+    }
+
+    // Tools styling
+    p.push();
+    p.noStroke();
+    p.fill(0, 0, 80);
+    p.rect(p.mouseX - 2, p.mouseY - 40, 4, 40);
+    if (isOver && p.mouseIsPressed) {
+      p.drawingContext.shadowBlur = 15;
+      p.drawingContext.shadowColor = 'white';
+      p.fill(40, 80, 100);
+      p.ellipse(p.mouseX, p.mouseY, 8, 8);
+    }
+    p.pop();
+  };
+
+  p.Spark = class {
+    constructor(x, y) {
+      this.pos = p.createVector(x, y);
+      let angle = p.random(-p.PI / 4, p.PI / 4);
+      let speed = p.random(4, 15);
+      this.vel = p.createVector(p.cos(angle) * speed, p.sin(angle) * speed);
+      this.vel.x += (p.mouseX - p.pmouseX) * 0.3;
+      this.vel.y += (p.mouseY - p.pmouseY) * 0.3;
+      this.acc = p.createVector(0, 0.2);
+      this.lifespan = 100;
+      this.size = p.random(1.2, 3.5);
+      this.hue = p.random(30, 55); 
+      this.sat = p.random(80, 100);
+      this.bri = 100;
+    }
+
+    update() {
+      this.vel.add(this.acc);
+      this.vel.mult(0.98);
+      this.pos.add(this.vel);
+      this.lifespan -= 2;
+      this.hue -= 0.4; 
+    }
+
+    display() {
+      p.push();
+      p.noStroke();
+      p.drawingContext.shadowBlur = this.size * 2;
+      p.drawingContext.shadowColor = p.color(this.hue, this.sat, this.bri);
+      p.fill(this.hue, this.sat, this.bri, this.lifespan);
+      p.stroke(this.hue, this.sat, this.bri, this.lifespan);
+      p.strokeWeight(this.size);
+      p.line(this.pos.x, this.pos.y, this.pos.x - this.vel.x, this.pos.y - this.vel.y);
+      p.pop();
+    }
+
+    isDead() { return this.lifespan <= 0; }
+  };
+
+  p.windowResized = () => {
+    let container = document.getElementById('spark-container');
+    if (container) {
+      p.resizeCanvas(container.parentElement.clientWidth, 400);
+    }
+  };
+};
+
+new p5(sparkSketch);
+
+</script>
+</body>
+</html>
